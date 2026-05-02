@@ -4,6 +4,7 @@
 
 const BASE = 'http://localhost:3000'
 const PROJECT_ID = 'byke-test-project-001'
+const FROM_STEP = parseInt(process.env.FROM_STEP ?? '1', 10)
 
 interface StepResult {
   num: number
@@ -28,27 +29,23 @@ async function fetchJSON(
   timeoutMs = 30000
 ): Promise<{ status: number; json: any; ms: number }> {
   const start = Date.now()
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
 
-  try {
-    const res = await fetch(`${BASE}${path}`, {
-      method,
-      headers: body ? { 'Content-Type': 'application/json' } : {},
-      body: body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    })
-    clearTimeout(timer)
+  const fetchPromise = fetch(`${BASE}${path}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  }).then(async res => {
     const ms = Date.now() - start
     let json: any
     try { json = await res.json() } catch { json = null }
     return { status: res.status, json, ms }
-  } catch (e: any) {
-    clearTimeout(timer)
-    const ms = Date.now() - start
-    if (e.name === 'AbortError') throw new Error(`Timeout after ${fmt(timeoutMs)}`)
-    throw e
-  }
+  })
+
+  const timeoutPromise = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error(`Timeout after ${fmt(timeoutMs)}`)), timeoutMs)
+  )
+
+  return Promise.race([fetchPromise, timeoutPromise])
 }
 
 async function step(
@@ -56,6 +53,10 @@ async function step(
   name: string,
   fn: () => Promise<{ pass: boolean; detail: string; ms: number }>
 ): Promise<boolean> {
+  if (num < FROM_STEP) {
+    console.log(`[${num}/17] ${name} — SKIPPED`)
+    return true
+  }
   const totalSteps = 17
   process.stdout.write(`[${num}/${totalSteps}] ${name}...\n`)
 
@@ -128,8 +129,8 @@ async function main() {
   if (!ok) { printSummary(); process.exit(1) }
 
   // ── Step 2: Execute Direction ───────────────────────────────────────────────
-  ok = await step(2, 'Execute Direction (Claude API call — up to 60s)', async () => {
-    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/execute-direction`, {}, 60000)
+  ok = await step(2, 'Execute Direction (Claude API call — up to 200s)', async () => {
+    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/execute-direction`, {}, 200000)
     if (!json?.success) return { pass: false, detail: `${JSON.stringify(json).slice(0, 200)}`, ms }
     const out = json.output
     const required = ['strategic_summary', 'competitive_positioning', 'keyword_strategy', 'content_plan_overview', 'success_metrics']
@@ -146,8 +147,8 @@ async function main() {
   if (!ok) { printSummary(); process.exit(1) }
 
   // ── Step 4: Competitor Research ────────────────────────────────────────────
-  ok = await step(4, 'Competitor Research (web search enabled — up to 90s)', async () => {
-    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/competitor-research`, {}, 90000)
+  ok = await step(4, 'Competitor Research (web search enabled — up to 200s)', async () => {
+    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/competitor-research`, {}, 200000)
     if (!json?.success) return { pass: false, detail: `${JSON.stringify(json).slice(0, 200)}`, ms }
     const out = json.output
     if (!Array.isArray(out?.competitors) || out.competitors.length === 0) {
@@ -164,8 +165,8 @@ async function main() {
   })
 
   // ── Step 6: Website Audit ──────────────────────────────────────────────────
-  ok = await step(6, 'Website Audit (PageSpeed + Claude — up to 60s)', async () => {
-    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/website-audit`, {}, 60000)
+  ok = await step(6, 'Website Audit (PageSpeed + Claude — up to 200s)', async () => {
+    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/website-audit`, {}, 200000)
     if (!json?.success) return { pass: false, detail: `${JSON.stringify(json).slice(0, 200)}`, ms }
     const out = json.output
     if (typeof out?.overall_score !== 'number') {
@@ -183,8 +184,8 @@ async function main() {
   })
 
   // ── Step 8: Keyword Research ───────────────────────────────────────────────
-  ok = await step(8, 'Keyword Research (Claude API call — up to 60s)', async () => {
-    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/keyword-research`, {}, 60000)
+  ok = await step(8, 'Keyword Research (Claude API call — up to 200s)', async () => {
+    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/keyword-research`, {}, 200000)
     if (!json?.success) return { pass: false, detail: `${JSON.stringify(json).slice(0, 200)}`, ms }
     const out = json.output
     if (!Array.isArray(out?.keywords) || out.keywords.length === 0) {
@@ -215,8 +216,8 @@ async function main() {
   })
 
   // ── Step 11: EEAT Plan ─────────────────────────────────────────────────────
-  ok = await step(11, 'EEAT Plan (Claude API call — up to 60s)', async () => {
-    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/eeat-plan`, {}, 60000)
+  ok = await step(11, 'EEAT Plan (Claude API call — up to 200s)', async () => {
+    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/eeat-plan`, {}, 200000)
     if (!json?.success) return { pass: false, detail: `${JSON.stringify(json).slice(0, 200)}`, ms }
     const out = json.output
     const required = ['experience_signals', 'expertise_signals', 'authority_signals', 'trust_signals']
@@ -231,8 +232,8 @@ async function main() {
   })
 
   // ── Step 13: Content Pillars ───────────────────────────────────────────────
-  ok = await step(13, 'Content Pillars (Claude API call — up to 60s)', async () => {
-    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/content-pillars`, {}, 60000)
+  ok = await step(13, 'Content Pillars (Claude API call — up to 200s)', async () => {
+    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/content-pillars`, {}, 200000)
     if (!json?.success) return { pass: false, detail: `${JSON.stringify(json).slice(0, 200)}`, ms }
     const out = json.output
     if (!Array.isArray(out?.pillars) || out.pillars.length === 0) {
@@ -249,12 +250,12 @@ async function main() {
   })
 
   // ── Step 15: Content Draft ─────────────────────────────────────────────────
-  ok = await step(15, 'Content Draft (Claude API call — up to 90s)', async () => {
+  ok = await step(15, 'Content Draft (Claude API call — up to 200s)', async () => {
     const { status, json, ms } = await fetchJSON(
       'POST',
       `/api/agent/${PROJECT_ID}/content-draft`,
       { topic: 'Best Budget Hotels in Goa with Beach Access', target_keyword: 'budget hotels in goa' },
-      90000
+      200000
     )
     if (!json?.success) return { pass: false, detail: `${JSON.stringify(json).slice(0, 200)}`, ms }
     const out = json.output
@@ -265,8 +266,8 @@ async function main() {
   })
 
   // ── Step 16: Section 12 Evaluation ────────────────────────────────────────
-  await step(16, 'Section 12 Evaluation (Claude API call — up to 60s)', async () => {
-    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/section12`, {}, 60000)
+  await step(16, 'Section 12 Evaluation (Claude API call — up to 200s)', async () => {
+    const { status, json, ms } = await fetchJSON('POST', `/api/agent/${PROJECT_ID}/section12`, {}, 200000)
     if (!json?.success) return { pass: false, detail: `${JSON.stringify(json).slice(0, 200)}`, ms }
     const out = json.output
     const validHealth = ['good', 'warning', 'critical']

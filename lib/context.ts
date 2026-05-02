@@ -200,7 +200,6 @@ export function contextSlice(context: ProjectContext, stepName: string): Record<
       audience: ctx.form1.audience,
     }),
     content_pillars: (ctx) => ({
-      eeat_plan: ctx.phases.strategy.eeat,
       keyword_findings: ctx.phases.research.keywords,
       brand_direction: ctx.phases.strategy.brand_direction,
       content_strategy: ctx.form1.content_strategy,

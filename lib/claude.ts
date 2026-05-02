@@ -1,19 +1,22 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { trackLangfuse } from './langfuse'
 
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+const client = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY,
+  timeout: 300000,
+})
 
 const MAX_TOKENS: Record<string, number> = {
-  execution_direction: 2000,
-  competitor_research: 2000,
-  website_audit: 1500,
-  keyword_research: 2000,
-  eeat_plan: 1500,
-  content_pillars: 1500,
+  execution_direction: 3000,
+  competitor_research: 3000,
+  website_audit: 2000,
+  keyword_research: 6000,
+  eeat_plan: 2000,
+  content_pillars: 5000,
   content_draft: 4000,
-  section12_evaluation: 1500,
+  section12_evaluation: 2000,
   content_chat: 2000,
-  default: 1500,
+  default: 2000,
 }
 
 export async function callClaude(
