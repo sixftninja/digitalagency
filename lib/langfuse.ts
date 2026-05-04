@@ -7,7 +7,7 @@ function getLangfuse(): Langfuse {
     langfuse = new Langfuse({
       publicKey: process.env.LANGFUSE_PUBLIC_KEY ?? 'placeholder',
       secretKey: process.env.LANGFUSE_SECRET_KEY ?? 'placeholder',
-      baseUrl: process.env.LANGFUSE_HOST ?? 'http://localhost:3001',
+      baseUrl: process.env.LANGFUSE_BASE_URL ?? 'http://localhost:3001',
     })
   }
   return langfuse
