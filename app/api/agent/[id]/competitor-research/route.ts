@@ -3,13 +3,28 @@ import { getDb } from '@/lib/db'
 import { buildContext, contextSlice } from '@/lib/context'
 import { callClaude } from '@/lib/claude'
 import { systemPrompt, buildUserPrompt } from '@/lib/prompts/competitor_research'
+import { getBacklinkProfile } from '@/lib/ahrefs'
 import { randomUUID } from 'crypto'
 
 export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const context = buildContext(params.id)
     const slice = contextSlice(context, 'competitor_research')
-    const userPrompt = buildUserPrompt(slice)
+
+    const allCompetitors: string[] = [
+      ...(slice.direct_competitors ?? []),
+      ...(slice.seo_competitors ?? []),
+    ]
+
+    const backlinkProfiles = await Promise.all(
+      allCompetitors.map(async (domain: string) => ({
+        domain,
+        profile: await getBacklinkProfile(domain),
+      }))
+    )
+
+    const enrichedSlice = { ...slice, competitor_backlinks: backlinkProfiles }
+    const userPrompt = buildUserPrompt(enrichedSlice)
 
     const output = await callClaude('competitor_research', systemPrompt, userPrompt, params.id, true)
     const outputStr = JSON.stringify(output)

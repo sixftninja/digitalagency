@@ -13,7 +13,7 @@ const MAX_TOKENS: Record<string, number> = {
   keyword_research: 6000,
   eeat_plan: 2000,
   content_pillars: 5000,
-  content_draft: 4000,
+  content_draft: 8000,
   section12_evaluation: 2000,
   content_chat: 2000,
   default: 2000,
