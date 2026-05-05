@@ -9,12 +9,8 @@ const invites = [
   { email: 'anand@decisionos.dev', code: 'MDA-ANAND-2026' },
 ]
 
-for (const { email } of invites) {
-  db.prepare('DELETE FROM invites WHERE email = ?').run(email)
-}
-
 for (const { email, code } of invites) {
-  db.prepare('INSERT INTO invites (id, email, code, used) VALUES (?, ?, ?, 0)').run(randomUUID(), email, code)
+  db.prepare('INSERT OR IGNORE INTO invites (id, email, code, used) VALUES (?, ?, ?, 0)').run(randomUUID(), email, code)
 }
 
 console.log('\n✅ Invite codes seeded:\n')
