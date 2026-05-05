@@ -5,8 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "npx tsx scripts/seed-invites.ts",
-    "start": "next start",
+    "start": "npx tsx scripts/seed-invites.ts && next start",
     "lint": "next lint"
   },
   "dependencies": {
