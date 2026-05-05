@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { getSessionByToken, getUserById } from '@/lib/db'
+import { verifySessionCookie } from '@/lib/session'
 
 export async function GET(_req: NextRequest) {
   try {
     const cookieStore = cookies()
-    const token = cookieStore.get('mda_session')?.value
+    const cookieValue = cookieStore.get('mda_session')?.value
+    if (!cookieValue) return NextResponse.json({ success: false })
+
+    const token = await verifySessionCookie(cookieValue)
     if (!token) return NextResponse.json({ success: false })
 
     const session = getSessionByToken(token)

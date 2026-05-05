@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { verifySessionCookie } from '@/lib/session'
 
 export async function middleware(request: NextRequest) {
-  const token = request.cookies.get('mda_session')?.value
-  if (!token) {
+  const cookieValue = request.cookies.get('mda_session')?.value
+  if (!cookieValue) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  const meUrl = new URL('/api/auth/me', request.url)
-  const res = await fetch(meUrl, {
-    headers: { cookie: `mda_session=${token}` },
-  })
-  const data = await res.json()
-
-  if (!data.success) {
+  const token = await verifySessionCookie(cookieValue)
+  if (!token) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 

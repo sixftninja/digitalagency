@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes, scryptSync, timingSafeEqual } from 'crypto'
 import { randomUUID } from 'crypto'
 import { getUserByEmail, createSession } from '@/lib/db'
+import { signSessionCookie } from '@/lib/session'
 
 function verifyPassword(password: string, stored: string): boolean {
   const [salt, hash] = stored.split(':')
@@ -26,8 +27,9 @@ export async function POST(req: NextRequest) {
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
     createSession(randomUUID(), user.id, token, expiresAt)
 
+    const cookieValue = await signSessionCookie(token, expiresAt)
     const response = NextResponse.json({ success: true })
-    response.cookies.set('mda_session', token, {
+    response.cookies.set('mda_session', cookieValue, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
