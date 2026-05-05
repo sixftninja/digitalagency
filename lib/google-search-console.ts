@@ -3,10 +3,19 @@ import * as fs from 'fs'
 import * as path from 'path'
 
 function getAuth() {
-  const keyPath = process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH
-  if (!keyPath) throw new Error('GOOGLE_SERVICE_ACCOUNT_KEY_PATH not set')
-  const resolvedPath = path.resolve(process.cwd(), keyPath)
-  const key = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'))
+  let key: any
+
+  // Railway / production: full JSON stored as env var
+  if (process.env.GOOGLE_SERVICE_ACCOUNT_JSON) {
+    key = JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON)
+  } else {
+    // Local dev: read from file path
+    const keyPath = process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH
+    if (!keyPath) throw new Error('Neither GOOGLE_SERVICE_ACCOUNT_JSON nor GOOGLE_SERVICE_ACCOUNT_KEY_PATH is set')
+    const resolvedPath = path.resolve(process.cwd(), keyPath)
+    key = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'))
+  }
+
   return new google.auth.JWT({
     email: key.client_email,
     key: key.private_key,
