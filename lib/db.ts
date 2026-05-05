@@ -111,7 +111,37 @@ function initDb(): Database.Database {
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      email TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS invites (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      code TEXT UNIQUE NOT NULL,
+      used INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id),
+      token TEXT UNIQUE NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
   `)
+
+  // Add user_id to projects if not already present
+  try {
+    db.exec('ALTER TABLE projects ADD COLUMN user_id TEXT')
+  } catch {
+    // column already exists
+  }
 
   return db
 }
@@ -159,4 +189,42 @@ export function getFeedback(projectId: string) {
 
 export function getContentPieces(projectId: string) {
   return getDb().prepare('SELECT * FROM content_pieces WHERE project_id = ? ORDER BY created_at DESC').all(projectId) as any[]
+}
+
+// ── Auth helpers ──────────────────────────────────────────────────────────────
+
+export function getUserByEmail(email: string) {
+  return getDb().prepare('SELECT * FROM users WHERE email = ?').get(email) as any
+}
+
+export function getUserById(id: string) {
+  return getDb().prepare('SELECT id, email, created_at FROM users WHERE id = ?').get(id) as any
+}
+
+export function createUser(id: string, email: string, passwordHash: string) {
+  return getDb().prepare('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)').run(id, email, passwordHash)
+}
+
+export function getInvite(email: string, code: string) {
+  return getDb().prepare('SELECT * FROM invites WHERE email = ? AND code = ? AND used = 0').get(email, code) as any
+}
+
+export function markInviteUsed(id: string) {
+  return getDb().prepare('UPDATE invites SET used = 1 WHERE id = ?').run(id)
+}
+
+export function createSession(id: string, userId: string, token: string, expiresAt: string) {
+  return getDb().prepare('INSERT INTO sessions (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)').run(id, userId, token, expiresAt)
+}
+
+export function getSessionByToken(token: string) {
+  return getDb().prepare('SELECT * FROM sessions WHERE token = ?').get(token) as any
+}
+
+export function deleteSession(token: string) {
+  return getDb().prepare('DELETE FROM sessions WHERE token = ?').run(token)
+}
+
+export function upsertInvite(id: string, email: string, code: string) {
+  return getDb().prepare('INSERT OR REPLACE INTO invites (id, email, code, used) VALUES (?, ?, ?, 0)').run(id, email, code)
 }
